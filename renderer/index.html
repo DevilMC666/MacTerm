@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:">
+  <title>MacTerm</title>
+  <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Metin menüleri -->
+    <nav id="mbar">
+      <span class="mi" data-menu="terminal">Terminal</span>
+      <span class="mi" data-menu="sessions">Oturumlar</span>
+      <span class="mi" data-menu="view">Görünüm</span>
+      <span class="mi" data-menu="servers">Sunucular</span>
+      <span class="mi" data-menu="tools">Araçlar</span>
+      <span class="mi" data-menu="settings">Ayarlar</span>
+      <span class="mi" data-menu="help">Yardım</span>
+      <span class="mbar-title">MacTerm</span>
+    </nav>
+
+    <!-- Büyük ikonlu araç çubuğu -->
+    <div id="tbar">
+      <button class="tb" data-act="new-session"><i>🖥️</i><span>Oturum</span></button>
+      <button class="tb" data-act="servers"><i>🌐</i><span>Sunucular</span></button>
+      <button class="tb" data-act="tools-menu"><i>🧰</i><span>Araçlar</span></button>
+      <button class="tb" data-act="sessions-menu"><i>⭐</i><span>Oturumlar</span></button>
+      <button class="tb" data-act="view-menu"><i>👁️</i><span>Görünüm</span></button>
+      <button class="tb" id="tb-multi" data-act="toggle-multiexec"><i>🔲</i><span>MultiExec</span></button>
+      <button class="tb" data-act="paste-all"><i>📋</i><span>Hepsine yapıştır</span></button>
+      <button class="tb" data-act="tunnels"><i>🔀</i><span>Tünel</span></button>
+      <button class="tb" data-act="local-terminal"><i>💻</i><span>Yerel terminal</span></button>
+      <button class="tb" data-act="settings"><i>⚙️</i><span>Ayarlar</span></button>
+      <button class="tb" data-act="help"><i>❓</i><span>Yardım</span></button>
+      <div class="tb-spacer"></div>
+      <div id="tb-servers" title="Çalışan sunucular"></div>
+      <button class="tb" data-act="quit"><i>⏻</i><span>Çıkış</span></button>
+    </div>
+
+    <div id="body">
+      <!-- Sol dikey sekmeler -->
+      <div id="vtabs">
+        <div class="vtab active" data-panel="sessions"><i>⭐</i><span>Oturumlar</span></div>
+        <div class="vtab" data-panel="tools"><i>🧰</i><span>Araçlar</span></div>
+        <div class="vtab" data-panel="sftp"><i>🌐</i><span>SFTP</span></div>
+      </div>
+
+      <aside id="side">
+        <!-- Oturumlar -->
+        <section class="panel active" data-panel="sessions">
+          <div class="panel-head">
+            <input id="search" type="search" placeholder="Oturum ara…" autocomplete="off">
+            <button class="ib" id="btn-new-folder" title="Yeni oturum">＋</button>
+          </div>
+          <div id="tree"></div>
+        </section>
+
+        <!-- Araçlar -->
+        <section class="panel" data-panel="tools">
+          <div id="tool-list"></div>
+        </section>
+
+        <!-- SFTP -->
+        <section class="panel" data-panel="sftp">
+          <div class="sf-bar">
+            <button class="ib" id="sf-up" title="Üst klasör">⤴</button>
+            <button class="ib" id="sf-download" title="Seçilenleri indir">⬇</button>
+            <button class="ib" id="sf-upload" title="Dosya/klasör yükle">⬆</button>
+            <button class="ib" id="sf-refresh" title="Yenile">⟳</button>
+            <button class="ib" id="sf-newfile" title="Yeni dosya">📄</button>
+            <button class="ib" id="sf-mkdir" title="Yeni klasör">📁</button>
+            <button class="ib" id="sf-delete" title="Sil">✕</button>
+            <button class="ib" id="sf-home" title="Ev klasörü">⌂</button>
+            <button class="ib" id="sf-cd" title="Terminali bu klasöre götür">›_</button>
+          </div>
+          <div class="sf-pathrow"><input id="sf-path" type="text" spellcheck="false" autocomplete="off"></div>
+          <div id="sf-wrap" tabindex="0">
+            <table id="sf-table">
+              <thead><tr>
+                <th data-sort="name">Ad</th><th data-sort="size">Boyut (KB)</th><th data-sort="mtime">Değiştirilme</th>
+                <th data-sort="owner">Sahip</th><th data-sort="group">Grup</th><th data-sort="perms">Erişim</th>
+              </tr></thead>
+              <tbody id="sf-body"></tbody>
+            </table>
+            <div id="sf-msg" class="sf-msg">Bağlı oturum yok</div>
+          </div>
+          <div id="xfers"></div>
+          <label class="sf-follow"><input type="checkbox" id="sf-follow"> Terminal klasörünü takip et</label>
+        </section>
+      </aside>
+      <div id="splitter"></div>
+
+      <main id="main">
+        <div id="tabbar">
+          <div class="tab home active" id="home-tab" title="Ana sayfa">🏠</div>
+          <div id="tabs"></div>
+        </div>
+        <div id="content">
+          <!-- Ana sayfa -->
+          <div id="home">
+            <div class="home-inner">
+              <div class="logo"><span class="logo-mark">&gt;_</span><span class="logo-text">MacTerm</span></div>
+              <div class="home-btns">
+                <button id="home-local" class="bigbtn"><i>💻</i>Yerel terminal başlat</button>
+                <button id="home-restore" class="bigbtn"><i>♻️</i>Önceki oturumları geri yükle</button>
+              </div>
+              <input id="home-search" type="search" placeholder="Oturum ara veya bağlan (kullanici@sunucu:port)…" autocomplete="off" spellcheck="false">
+              <div class="recent-title">Son oturumlar</div>
+              <div id="recent"></div>
+            </div>
+          </div>
+          <div id="terms"></div>
+        </div>
+        <div id="multibar" hidden>
+          <div class="mb-row">
+            <b>MultiExec</b>
+            <span id="mb-targets" class="mb-info"></span>
+            <button id="mb-all" class="btn small">Hepsini seç</button>
+            <button id="mb-none" class="btn small">Hiçbiri</button>
+            <label class="mb-sync" title="Açıkken hedef terminallerden birinde bastığınız her tuş diğerlerine de gider">
+              <input type="checkbox" id="mb-sync" checked> Klavyeyi senkronla
+            </label>
+            <button id="mb-paste" class="btn small" title="Panodaki metni tüm hedef oturumlara yapıştır (⌘⇧V)">📋 Hepsine yapıştır</button>
+            <button id="mb-ctrlc" class="btn small" title="Tüm hedeflere Ctrl+C gönder">^C gönder</button>
+          </div>
+          <div class="mb-row">
+            <textarea id="mb-input" rows="1" placeholder="Komutu yazın, Enter ile seçili tüm oturumlara gönderin (Shift+Enter: yeni satır, ↑/↓: geçmiş)"></textarea>
+            <button id="mb-send" class="btn primary">Gönder</button>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <footer id="sbar">
+      <span id="sb-left">Hazır</span>
+      <span id="sb-right"></span>
+    </footer>
+  </div>
+
+  <!-- Oturum ayarları penceresi -->
+  <div id="modal" class="overlay" hidden>
+    <form id="sess-form" class="dialog sess-dialog" autocomplete="off">
+      <div class="dlg-title"><span id="sess-title">Oturum ayarları</span><button type="button" class="x" id="sess-x">×</button></div>
+      <input type="hidden" name="id">
+      <input type="hidden" name="type" value="ssh">
+      <div class="types">
+        <button type="button" class="type on" data-type="ssh"><i>🔐</i>SSH</button>
+        <button type="button" class="type" data-type="serial"><i>🔌</i>Seri port</button>
+        <button type="button" class="type" data-type="local"><i>💻</i>Yerel kabuk</button>
+      </div>
+
+      <fieldset class="box only-ssh">
+        <legend>Temel SSH ayarları</legend>
+        <div class="row">
+          <label>Uzak sunucu *<input name="host" placeholder="10.0.0.5 veya sunucu.local"></label>
+          <label class="chk"><input type="checkbox" id="spec-user"> Kullanıcı adı belirt</label>
+          <input name="username" placeholder="(bağlanırken sorulur)" class="user">
+          <label>Port<input name="port" type="number" min="1" max="65535" value="22" class="port"></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="box only-serial">
+        <legend>Temel seri ayarları</legend>
+        <div class="row">
+          <label>Seri port *
+            <span class="inline">
+              <select name="serialPath" id="serial-select" class="serial-sel"></select>
+              <button type="button" class="btn" id="serial-refresh" title="Port listesini yenile">⟳</button>
+            </span>
+          </label>
+          <label>Hız (bps)
+            <select name="baudRate" id="baud-select"></select>
+          </label>
+        </div>
+        <div id="serial-info" class="muted serial-info"></div>
+      </fieldset>
+
+      <div class="subtabs">
+        <button type="button" class="st on only-ssh" data-st="adv">🔧 Gelişmiş SSH ayarları</button>
+        <button type="button" class="st only-serial" data-st="ser">🔧 Gelişmiş seri ayarları</button>
+        <button type="button" class="st" data-st="term">🖥️ Terminal ayarları</button>
+        <button type="button" class="st" data-st="book">⭐ Yer imi ayarları</button>
+      </div>
+      <div class="subpage only-ssh" data-st="adv">
+        <div class="grid2">
+          <label>Kimlik doğrulama
+            <select name="authType">
+              <option value="password">Şifre</option>
+              <option value="key">Özel anahtar</option>
+              <option value="agent">SSH agent</option>
+            </select>
+          </label>
+          <label class="auth-password auth-key"><span class="pw-label">Şifre (boşsa bağlanırken sorulur)</span>
+            <input name="password" type="password">
+          </label>
+          <label class="span2 auth-key">Özel anahtar dosyası
+            <span class="inline"><input name="keyPath" placeholder="~/.ssh/id_ed25519"><button type="button" class="btn" id="pick-key">Seç…</button></span>
+          </label>
+          <label class="span2 auth-key">Anahtar parolası (varsa)<input name="passphrase" type="password"></label>
+          <label class="span2">Cipher listesi (boş = otomatik, geniş liste)<input name="ciphers" placeholder="örn. aes256-ctr,aes128-ctr"></label>
+          <label class="span2">KEX listesi (boş = otomatik)<input name="kex" placeholder="örn. diffie-hellman-group14-sha1"></label>
+          <label>SFTP başlangıç klasörü<input name="startDir" placeholder="boş = ev klasörü"></label>
+          <label>Bağlantı zaman aşımı (sn)<input name="connectTimeout" type="number" min="3" max="300" value="20"></label>
+          <div class="span2 chk-col">
+            <label class="chk"><input type="checkbox" name="useSshConfig" checked> ~/.ssh/config dosyasını kullan (takma adlar, Port, User, IdentityFile, ProxyJump, ProxyCommand)</label>
+            <label class="chk"><input type="checkbox" name="tryKeys" checked> SSH agent ve ~/.ssh anahtarlarını otomatik dene (Terminal'deki ssh gibi)</label>
+            <label class="chk"><input type="checkbox" name="verbose"> Ayrıntılı bağlantı günlüğü göster (ssh -v gibi)</label>
+          </div>
+          <div class="bottom-btn"><button type="button" id="forget-host" class="btn small">Kayıtlı host anahtarını unut</button></div>
+        </div>
+      </div>
+      <div class="subpage only-serial" data-st="ser" hidden>
+        <div class="grid2">
+          <label>Veri bitleri
+            <select name="dataBits"><option>8</option><option>7</option><option>6</option><option>5</option></select>
+          </label>
+          <label>Dur bitleri
+            <select name="stopBits"><option>1</option><option>1.5</option><option>2</option></select>
+          </label>
+          <label>Eşlik (parity)
+            <select name="parity">
+              <option value="none">Yok (None)</option><option value="even">Çift (Even)</option><option value="odd">Tek (Odd)</option>
+              <option value="mark">Mark</option><option value="space">Space</option>
+            </select>
+          </label>
+          <label>Akış kontrolü
+            <select name="flowControl">
+              <option value="none">Yok</option><option value="rtscts">RTS/CTS (donanım)</option><option value="xonxoff">XON/XOFF (yazılım)</option>
+            </select>
+          </label>
+          <label>Enter tuşu gönderir
+            <select name="newline">
+              <option value="cr">CR (\r) — çoğu cihaz</option><option value="crlf">CR+LF (\r\n)</option><option value="lf">LF (\n)</option>
+            </select>
+          </label>
+          <label class="chk-inline"><span>&nbsp;</span><span><input type="checkbox" name="localEcho"> Yerel yankı (yazdıklarımı göster)</span></label>
+        </div>
+      </div>
+      <div class="subpage" data-st="term" hidden>
+        <div class="grid2">
+          <label>Sözdizimi renklendirme
+            <select name="highlight">
+              <option value="">Varsayılan (Ayarlar'daki)</option>
+              <option value="auto">Otomatik (Linux + Cisco + genel)</option>
+              <option value="linux">Linux / Unix</option>
+              <option value="cisco">Cisco / ağ cihazı</option>
+              <option value="generic">Sadece genel (hata, uyarı, IP…)</option>
+              <option value="off">Kapalı</option>
+            </select>
+          </label>
+          <div class="muted hl-legend">
+            <span style="color:#c0392b;font-weight:600">hata / down</span> ·
+            <span style="color:#b7950b;font-weight:600">uyarı</span> ·
+            <span style="color:#1e8449;font-weight:600">ok / up</span> ·
+            <span style="color:#0e8fa3">arayüz / MAC</span> ·
+            <span style="color:#8e44ad">IP</span> ·
+            <span style="color:#2a6fcb;font-weight:600">istem</span>
+          </div>
+        </div>
+      </div>
+      <div class="subpage" data-st="book" hidden>
+        <div class="grid2">
+          <label>Oturum adı<input name="name" placeholder="örn. web-01"></label>
+          <label>Klasör<input name="group" list="group-list" placeholder="örn. Prod"></label>
+          <label>Sekme rengi
+            <select name="color">
+              <option value="">Varsayılan</option>
+              <option value="#2f7de1">Mavi</option>
+              <option value="#2ea44f">Yeşil</option>
+              <option value="#d29922">Turuncu</option>
+              <option value="#d73a49">Kırmızı</option>
+              <option value="#8250df">Mor</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <datalist id="group-list"></datalist>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="sess-cancel">İptal</button>
+        <button type="submit" name="save" class="btn">Kaydet</button>
+        <button type="submit" name="saveconnect" class="btn primary">Tamam (kaydet ve bağlan)</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Basit metin/şifre girişi -->
+  <div id="prompt" class="overlay" hidden>
+    <form class="dialog small-dialog">
+      <div class="dlg-title"><span id="prompt-title"></span></div>
+      <div class="pad">
+        <div id="prompt-desc" class="muted"></div>
+        <input id="prompt-input" type="text" spellcheck="false">
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="prompt-cancel">İptal</button>
+        <button type="submit" class="btn primary">Tamam</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="windows"></div>
+  <div id="ctxmenu" hidden></div>
+  <div id="toast" hidden></div>
+
+  <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="core.js"></script>
+  <script src="highlight.js"></script>
+  <script src="terminal.js"></script>
+  <script src="sessions.js"></script>
+  <script src="sftp.js"></script>
+  <script src="extras.js"></script>
+  <script src="boot.js"></script>
+</body>
+</html>
