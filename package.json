@@ -1,0 +1,66 @@
+{
+  "name": "macterm",
+  "version": "2.4.1",
+  "description": "MobaXterm benzeri SSH + SFTP + MultiExec istemcisi",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "test": "node test/test.js && node test/test-extras.js && node test/test-connect.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@serialport/bindings-cpp": "^12.0.1",
+    "@serialport/stream": "^12.0.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "ssh2": "^1.17.0"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "MacTerm",
+  "private": true,
+  "build": {
+    "appId": "local.macterm",
+    "productName": "MacTerm",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "package.json",
+      "!node_modules/@serialport/bindings-cpp/prebuilds/{android-*,linux-*,win32-*}/**",
+      "!node_modules/@serialport/bindings-cpp/{src,binding.gyp,build}/**"
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": null,
+      "icon": "build/icon.png",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "MacTerm, iç ağınızdaki sunuculara ve ağ cihazlarına SSH/SFTP/seri konsol bağlantısı kurmak, port ve ağ taraması yapmak için yerel ağ erişimine ihtiyaç duyar."
+      }
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "directories": {
+      "buildResources": "build"
+    },
+    "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/@serialport/bindings-cpp/prebuilds/**"
+    ]
+  }
+}
